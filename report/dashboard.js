@@ -20,6 +20,7 @@ function external(url, label) {
     a.href = url;
     a.rel = 'noreferrer noopener';
     a.target = '_blank';
+    a.setAttribute('aria-description', 'Open ' + url + ' in a new tab.');
   }
   return a;
 }
@@ -53,6 +54,10 @@ function urlRow(i, open) {
     details.append(
       el('summary', nf(refs[i].length) + ' referring ' + (refs[i].length === 1 ? 'page' : 'pages')),
     );
+    details.firstElementChild.setAttribute(
+      'aria-description',
+      'Show or hide every page linking to this URL.',
+    );
     const fill = () => {
       if (details.open && !details.dataset.filled) {
         for (const j of refs[i]) details.append(external(data.urls[j]));
@@ -80,6 +85,7 @@ function showRows(container, ids, message, open = false) {
     return;
   }
   const more = el('button', 'Show more', 'btn');
+  more.setAttribute('aria-description', 'Show the next group of up to 100 results.');
   let n = 0;
   function draw() {
     more.remove();
@@ -124,6 +130,7 @@ function compare() {
   };
   for (const button of buttons) {
     const g = button.dataset.group;
+    button.setAttribute('aria-description', hints[g]);
     button.textContent += '  ·  ' + nf(data.comparison.filter((pair) => pair[1] === g).length);
     button.onclick = () => {
       selected = g;
@@ -135,13 +142,37 @@ function compare() {
 }
 
 const colors = ['#6754e9', '#2787e7', '#0bad92', '#f18a49', '#ad63df', '#cb619e'];
+const hiddenLinks = data.edges.length - data.context.length;
+const extra = data.repeated.semiglobal.length - data.repeated.global.length;
+function threshold(percent) {
+  const total = data.visited.length;
+  const limit = Math.ceil((total * percent) / 100);
+  if (total < 2) return 'This view needs at least two pages to identify repeated links.';
+  if (percent === 100)
+    return 'Destinations linked from every crawled page (100% of ' + nf(total) + ' pages).';
+  return (
+    'Destinations linked from at least ' +
+    percent +
+    '% of crawled pages (' +
+    nf(limit) +
+    ' of ' +
+    nf(total) +
+    ' here).'
+  );
+}
 const descriptions = {
-  context: 'Frequent navigation links are hidden. Links within page content stay visible.',
-  all: 'All internal links, including navigation and footer links.',
-  sections: 'First path segments grouped by section. Thicker lines indicate more links.',
-  global: 'Targets linked from at least 60% of crawled pages, with a minimum of two sources.',
-  semi: 'Targets linked from at least 30% of crawled pages, with a minimum of two sources.',
+  context:
+    'Hide menu, header, sidebar and footer links to destinations linked from at least ' +
+    data.thresholds.semiglobal +
+    '% of pages. Keep links in page content.',
+  all: 'Show all internal links, including repeated links in menus and footers.',
+  sections: 'Group pages by the first part of their path, such as /blog. Thicker lines mean more links.',
+  global: threshold(data.thresholds.global) + ' These often appear in menus or footers.',
+  semi: threshold(data.thresholds.semiglobal) + ' Includes all Global destinations.',
 };
+for (const tab of $('views').children) {
+  tab.setAttribute('aria-description', descriptions[tab.hash.slice(1)]);
+}
 const dot = (color) => {
   const node = el('i', null, 'dot');
   node.style.background = color;
@@ -296,25 +327,55 @@ function layout(g) {
   return rendered;
 }
 let network;
-function draw(view) {
+function draw(view, filter = '') {
   if (network) network.destroy();
   const g = graphData(view);
   const plot = $('graph');
   const canOpen = (i) => typeof i === 'number' && !root.host.endsWith('.example');
-  const describe = (n) => n.name + ' · ' + n.score + ' in-links · ' + n.outgoing.length + ' targets';
-  $('description').textContent = descriptions[view];
+  function frequency(n) {
+    const ratio = (100 * n.score) / Math.max(1, data.visited.length);
+    return (
+      'Linked from ' +
+      nf(n.score) +
+      ' of ' +
+      nf(data.visited.length) +
+      ' pages (' +
+      ratio.toFixed(1) +
+      '%)'
+    );
+  }
+  function describe(n) {
+    if (g.template) return n.id === 'template' ? descriptions[view] : n.name + ' · ' + frequency(n);
+    return n.name + ' · ' + n.score + ' in-links · ' + n.outgoing.length + ' targets';
+  }
+  let description = descriptions[view];
+  if (view === 'context') {
+    description =
+      nf(hiddenLinks) +
+      (hiddenLinks === 1 ? ' repeated navigation link hidden.' : ' repeated navigation links hidden.') +
+      ' Links in page content stay visible. Choose All links to see menus and footers.';
+  } else if (view === 'semi') {
+    description +=
+      extra === 0
+        ? ' Both views match for this crawl.'
+        : ' This adds ' + nf(extra) + (extra === 1 ? ' destination.' : ' destinations.');
+  }
+  $('description').textContent = description;
   $('graph-count').textContent =
     nf(g.visible.length) +
     (g.ranked.length > 400 ? ' of ' + nf(g.ranked.length) : '') +
     ' nodes · ' +
     nf(g.pairs.length) +
     ' edges';
-  $('list-title').textContent = g.sectionView ? 'Sections' : g.template ? 'Template targets' : 'Pages';
+  $('list-title').textContent = g.sectionView
+    ? 'Sections'
+    : g.template
+      ? 'Frequent destinations'
+      : 'Pages';
   $('column-title').textContent = g.sectionView ? 'Section' : 'Page';
   $('metric').textContent = g.template ? 'Sources' : 'In-links';
   $('filter').placeholder = g.sectionView ? 'Find a section…' : 'Find a page…';
-  $('filter').value = '';
-  $('play').setAttribute('aria-pressed', 'false');
+  $('filter').value = filter;
   $('tip').hidden = true;
   $('list').hidden = false;
   $('detail').hidden = true;
@@ -333,6 +394,9 @@ function draw(view) {
     })),
   );
   const nodes = new vis.DataSet(rendered);
+  // Scale the spring force down for densely linked sites. The default
+  // ForceAtlas2 solver amplifies repulsion at high-degree menu nodes.
+  const density = g.pairs.length / Math.max(1, g.visible.length);
   network = new vis.Network(
     plot,
     { nodes, edges },
@@ -347,31 +411,129 @@ function draw(view) {
       },
       physics: {
         enabled: false,
-        solver: 'forceAtlas2Based',
-        forceAtlas2Based: { gravitationalConstant: -48, springLength: 105, avoidOverlap: 0.5 },
+        solver: 'barnesHut',
+        stabilization: false,
+        adaptiveTimestep: false,
+        timestep: 0.4,
+        maxVelocity: 1.8,
+        minVelocity: 0.08,
+        barnesHut: {
+          gravitationalConstant: -260,
+          centralGravity: 0.12,
+          springLength: 90,
+          springConstant: 0.005 / Math.max(1, density),
+          damping: 0.5,
+          avoidOverlap: 0.25,
+        },
       },
       edges: { selectionWidth: 1.7 },
     },
   );
-  if (!g.visible.length) {
-    const empty = el('div', 'No matching links in this view.', 'empty');
-    empty.style.cssText = 'position:absolute;inset:25% 0 auto;pointer-events:none';
-    plot.append(empty);
+  const empty = $('empty-map');
+  empty.hidden = g.visible.length > 0;
+  document.querySelector('.map-body').classList.toggle('empty-view', !empty.hidden);
+  document.querySelector('.zoom').hidden = !empty.hidden;
+  if (!empty.hidden) {
+    const total = data.visited.length;
+    const best = refs.reduce((max, pages) => Math.max(max, pages.length), 0);
+    const heading =
+      view === 'global' && total >= 2
+        ? 'No destination is linked from every page.'
+        : 'No matching links in this view.';
+    empty.replaceChildren(el('h3', heading));
+    if (g.template && best) {
+      empty.append(
+        el(
+          'p',
+          'The most common destination is linked from ' + nf(best) + ' of ' + nf(total) + ' pages.',
+        ),
+      );
+    }
+    if (view === 'global' && total >= 2) {
+      const sources = new Set(data.edges.map(([source]) => source));
+      const missing = data.visited.filter((i) => !sources.has(i));
+      if (missing.length === 1) {
+        empty.append(el('p', 'No outgoing internal links were recorded on ' + page(missing[0]) + '.'));
+      } else if (missing.length) {
+        empty.append(
+          el('p', nf(missing.length) + ' crawled URLs had no recorded outgoing internal links.'),
+        );
+      }
+    }
+    const semi = view === 'global' && data.repeated.semiglobal.length > 0;
+    const jump = el(
+      'a',
+      semi ? 'View Semi-global (' + nf(data.repeated.semiglobal.length) + ')' : 'View all links',
+      'btn',
+    );
+    jump.href = semi ? '#semi' : '#all';
+    jump.setAttribute('aria-description', semi ? descriptions.semi : descriptions.all);
+    empty.append(jump);
   }
-  const fit = () => network.fit({ animation: false });
-  fit();
-  $('plus').onclick = () => network.moveTo({ scale: Math.min(6, network.getScale() * 1.3) });
-  $('minus').onclick = () => network.moveTo({ scale: Math.max(0.025, network.getScale() / 1.3) });
-  $('fit').onclick = fit;
-  $('play').onclick = () => {
-    const enabled = $('play').getAttribute('aria-pressed') !== 'true';
-    $('play').setAttribute('aria-pressed', enabled);
-    network.setOptions({ physics: { enabled } });
+  // Follow the moving nodes until the user chooses a particular area to explore.
+  let keepInView = true;
+  const manualView = () => {
+    keepInView = false;
   };
+  plot.onwheel = manualView;
+  plot.ontouchmove = manualView;
+  network.on('dragStart', manualView);
+  function fit() {
+    keepInView = true;
+    network.fit({ animation: false });
+  }
+  fit();
+  function zoom(factor) {
+    manualView();
+    network.moveTo({ scale: Math.max(0.025, Math.min(6, network.getScale() * factor)) });
+  }
+  $('plus').onclick = () => zoom(1.3);
+  $('minus').onclick = () => zoom(1 / 1.3);
+  $('fit').onclick = fit;
+  const play = $('play');
+  const current = network;
+  let playing = false;
+  let framePending = false;
+  current.on('afterDrawing', () => {
+    if (!playing || !keepInView || framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      if (network !== current || !playing || !keepInView) return;
+      const center = current.getViewPosition();
+      let dx = 1,
+        dy = 1;
+      for (const point of Object.values(current.getPositions())) {
+        dx = Math.max(dx, Math.abs(point.x - center.x));
+        dy = Math.max(dy, Math.abs(point.y - center.y));
+      }
+      const scale = Math.min((plot.clientWidth - 48) / (2 * dx), (plot.clientHeight - 48) / (2 * dy));
+      if (scale > 0 && scale < current.getScale()) current.moveTo({ position: center, scale });
+    });
+  });
+  function setPlaying(enabled) {
+    playing = enabled;
+    play.setAttribute('aria-pressed', String(enabled));
+    play.firstElementChild.hidden = enabled;
+    play.lastElementChild.hidden = !enabled;
+    play.setAttribute(
+      'aria-description',
+      enabled
+        ? 'Pause the animation and keep the current layout.'
+        : 'Let connected pages move together. Pause to freeze them or Reset to undo the movement.',
+    );
+    network.setOptions({ physics: { enabled } });
+  }
+  setPlaying(false);
+  play.onclick = () => setPlaying(play.getAttribute('aria-pressed') !== 'true');
+  $('reset').onclick = () => draw(view, $('filter').value);
   function item(n, metric) {
     const b = el('button', null, 'item');
     b.append(dot(n.color || '#aeb3c9'), el('span', n.name, 'ell'), el('b', nf(metric)));
-    b.title = n.name;
+    b.setAttribute(
+      'aria-description',
+      g.template ? describe(n) : 'Inspect ' + n.name + ' and its connections.',
+    );
     b.onclick = () => inspect(n.id, true);
     return b;
   }
@@ -399,11 +561,22 @@ function draw(view) {
     }
     if (g.visibleIDs.has(i)) {
       network.selectNodes([i]);
-      if (center)
+      if (center) {
+        manualView();
         network.focus(i, { scale: Math.max(0.8, network.getScale()), animation: { duration: 250 } });
+      }
     } else {
       network.unselectAll();
       info.append(el('p', 'Outside the top 400 shown on the map.', 'small muted'));
+    }
+    if (g.template && i !== 'template') {
+      info.append(el('h4', frequency(n)));
+      for (const ref of refs[i]) {
+        const link = external(data.urls[ref], page(ref));
+        link.className = 'item';
+        info.append(link);
+      }
+      return;
     }
     for (const [heading, neighbors] of [
       ['Linked from', n.incoming],
@@ -429,7 +602,7 @@ function draw(view) {
     tip.textContent = describe(g.nodes.get(e.node));
     tip.hidden = false;
     tip.style.left = Math.max(6, Math.min(pos.x + 14, plot.clientWidth - tip.offsetWidth - 8)) + 'px';
-    tip.style.top = Math.max(5, pos.y - tip.offsetHeight - 15) + 'px';
+    tip.style.top = Math.max(5, plot.offsetTop + pos.y - tip.offsetHeight - 15) + 'px';
   });
   for (const event of ['blurNode', 'dragStart', 'zoom'])
     network.on(event, () => {
@@ -444,7 +617,12 @@ function route() {
     $(id).hidden = section !== id;
     $('nav-' + id).classList.toggle('active', section === id);
   }
-  for (const a of $('views').children) a.classList.toggle('active', a.hash === '#' + view);
+  for (const a of $('views').children) {
+    const active = a.hash === '#' + view;
+    a.classList.toggle('active', active);
+    if (active) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
   if (section === 'map') draw(view);
   else if (network) {
     network.destroy();

@@ -16,24 +16,30 @@
 <header><div class="wrap top">
 {{ logo() }}
 <nav aria-label="Report pages">
-<a href="#context" id="nav-map">Link map</a>
-<a href="#comparison" id="nav-comparison">Sitemap comparison</a>
-<a href="#broken" id="nav-broken">Broken links{% if data.broken %}<b>{{data.broken|length}}</b>{% endif %}</a>
-<a href="#exports" id="nav-exports">Exports</a>
+<a href="#context" id="nav-map" aria-description="Explore internal links, starting with the cleaner Context view.">Link map</a>
+<a href="#comparison" id="nav-comparison" aria-description="Compare URLs in the published sitemap with the pages found by following links.">Sitemap comparison</a>
+<a href="#broken" id="nav-broken" aria-description="Review failed addresses and every page that links to them.">Broken links{% if data.broken %}<b>{{data.broken|length}}</b>{% endif %}</a>
+<a href="#exports" id="nav-exports" aria-description="Download the sitemap, link tables and raw graph data.">Exports</a>
 </nav>
-{% if web %}<a class="btn push" id="again" href="/">{{ icon('plus',16) }} New crawl</a>{% endif %}
+{% if web %}<a class="btn push" id="again" aria-description="Return to the start form. Your existing report stays on disk." href="/">{{ icon('plus',16) }} New crawl</a>{% endif %}
 </div></header>
 <main class="wrap">
 <section class="heading">
 <div><div class="eyebrow">{{ 'Sample report' if demo else 'Crawl report' }} <i></i> {{ date }}</div>
 <h1>{{ data.domain }}</h1></div>
-{% if data.count %}<a href="sitemap.xml" download class="btn primary">{{icon('download')}} Download sitemap.xml</a>{% endif %}
+{% if data.count %}<a href="sitemap.xml" aria-description="Save the verified page URLs. Graph filters never change this XML file." download class="btn primary">{{icon('download')}} Download sitemap.xml</a>{% endif %}
 </section>
-{% if data.warnings %}<details class="notes"><summary>{{icon('warn',16)}} {{data.warnings|length}} crawl {{'notes' if data.warnings|length != 1 else 'note'}} {{icon('chevron',14)}}</summary>
+{% if data.warnings %}<details class="notes"><summary aria-description="Review crawl limits, errors or skipped URLs that may affect these results.">{{icon('warn',16)}} {{data.warnings|length}} crawl {{'notes' if data.warnings|length != 1 else 'note'}} {{icon('chevron',14)}}</summary>
 {% for warning in data.warnings %}<p>{{warning}}</p>{% endfor %}</details>{% endif %}
 <section class="box stats" aria-label="Crawl totals">
+{% set hints = {
+    'file': 'Pages visited during this crawl. Open the link map with repeated navigation hidden.',
+    'link': 'Distinct links between pages. Show the full map, including repeated navigation.',
+    'xml': 'Verified URLs in the generated XML. Open the comparison with the published sitemap.',
+    'warn': 'Failed requests and HTTP errors. See which pages link to each one.'
+} %}
 {% for name, label, value, target in [('file','Pages crawled',data.visited|length,'context'),('link','Internal links',data.edges|length,'all'),('xml','Sitemap URLs',data.count,'comparison'),('warn','Broken links',data.broken|length,'broken')] %}
-<a href="#{{target}}"><span class="stat-icon {{ name }}">{{icon(name,21)}}</span><span><small>{{label}}</small><strong>{{"—" if name == "xml" and data.state == "Not recorded" else "{:,}".format(value)}}</strong></span></a>
+<a href="#{{target}}" aria-description="{{ hints[name] }}"><span class="stat-icon {{ name }}">{{icon(name,21)}}</span><span><small>{{label}}</small><strong>{{"—" if name == "xml" and data.state == "Not recorded" else "{:,}".format(value)}}</strong></span></a>
 {% endfor %}
 </section>
 <section id="map" class="box">
@@ -43,15 +49,20 @@
 <a href="#context">Context</a><a href="#all">All links</a><a href="#sections">Sections</a><a href="#global">Global</a><a href="#semi">Semi-global</a>
 </div>
 </div>
+<p id="description" aria-live="polite"></p>
 <div class="map-body">
 <div class="plot">
 <div id="graph" role="img" aria-label="Interactive internal link graph. Use the page list to select nodes."></div>
+<div id="empty-map" hidden></div>
 <div id="legend"></div>
-<div class="zoom">
-<button id="plus" title="Zoom in">{{icon('plus')}}</button>
-<button id="minus" title="Zoom out">{{icon('minus')}}</button>
-<button id="fit" title="Fit graph">{{icon('fit')}}</button>
-<button id="play" title="Toggle physics" aria-pressed="false">{{icon('play',16)}}</button>
+<div class="zoom" role="group" aria-label="Map controls">
+<button id="plus" aria-label="Zoom in" aria-description="Zoom in to inspect nearby pages.">{{icon('plus')}}</button>
+<button id="minus" aria-label="Zoom out" aria-description="Zoom out to see more of the map.">{{icon('minus')}}</button>
+<button id="fit" aria-label="Fit graph" aria-description="Center all nodes in the window, keeping their current positions.">{{icon('fit')}}</button>
+<button id="play" aria-pressed="false" class="named">
+  <span>{{icon('play',15)}} Play</span><span hidden>{{icon('pause',15)}} Pause</span>
+</button>
+<button id="reset" class="named" aria-description="Stop motion and restore this view’s original layout and zoom.">{{icon('reset',16)}} Reset</button>
 </div>
 <div id="tip" hidden></div>
 <span class="plot-note" id="graph-count"></span>
@@ -59,27 +70,27 @@
 <aside id="sidebar">
 <div id="list">
 <h3 id="list-title">Pages</h3>
-<label class="search">{{icon('search',16)}}<input id="filter" type="search" aria-label="Find a page" placeholder="Find a page…"></label>
+<label class="search">{{icon('search',16)}}<input id="filter" aria-description="Search this view by path. Select a result to inspect its links." type="search" aria-label="Find a page" placeholder="Find a page…"></label>
 <div class="columns"><span id="column-title">Page</span><span id="metric">In-links</span></div>
 <div id="ranking"></div>
 </div>
 <div id="detail" hidden>
-<button id="back">← Back to list</button>
+<button id="back" aria-description="Clear the selection and return to your filtered list.">← Back to list</button>
 <div id="node-info"></div>
 </div>
 </aside>
 </div>
-<div class="caption"><span id="description"></span><span>Click to inspect · Drag to move · Scroll to zoom</span></div>
+<div class="caption"><span>Map filters leave sitemap.xml unchanged.</span><span>Click to inspect · Drag to move · Scroll to zoom</span></div>
 </section>
 <section class="box panel" id="comparison" hidden>
-<div class="panel-title"><h2>Sitemap comparison</h2>{% if data.sources %}<a class="btn" href="sitemap_comparison.csv" download>{{icon('download',16)}} CSV</a>{% endif %}</div>
+<div class="panel-title"><h2>Sitemap comparison</h2>{% if data.sources %}<a class="btn" href="sitemap_comparison.csv" aria-description="Download all comparison groups with HTTP status and XML inclusion." download>{{icon('download',16)}} CSV</a>{% endif %}</div>
 {% if data.sources %}
 <p>Compare the published XML with the start page and internal link targets. The generated sitemap is a separate file of verified pages.</p>
-<details class="sources"><summary>{{data.sources|length}} published {{'sitemaps' if data.sources|length != 1 else 'sitemap'}} · {{data.state|lower}}</summary>
-{% for url in data.sources %}<a{% if not demo %} href="{{url}}" rel="noopener noreferrer" target="_blank"{% endif %}>{{url}}</a>{% endfor %}</details>
+<details class="sources"><summary aria-description="See the published XML files used for this comparison.">{{data.sources|length}} published {{'sitemaps' if data.sources|length != 1 else 'sitemap'}} · {{data.state|lower}}</summary>
+{% for url in data.sources %}<a{% if not demo %} href="{{url}}" aria-description="Open the published sitemap in a new tab." rel="noopener noreferrer" target="_blank"{% endif %}>{{url}}</a>{% endfor %}</details>
 <div class="filters">
 <div class="tabs" id="groups"><button data-group="links">Missing from sitemap</button><button data-group="sitemap">Sitemap only</button><button data-group="both">In both</button></div>
-<label class="search">{{icon('search',16)}}<input id="compare-filter" type="search" aria-label="Search comparison" placeholder="Filter URLs…"></label>
+<label class="search">{{icon('search',16)}}<input id="compare-filter" aria-description="Search this group by URL, referring page or HTTP status." type="search" aria-label="Search comparison" placeholder="Filter URLs…"></label>
 </div>
 <p id="comparison-hint"></p>
 <div id="compare-rows"></div>
@@ -88,16 +99,16 @@
 {% endif %}
 </section>
 <section class="box panel" id="broken" hidden>
-<div class="panel-title"><h2>Broken links</h2><a class="btn" href="broken_links.csv" download>{{icon('download',16)}} CSV</a></div>
+<div class="panel-title"><h2>Broken links</h2><a class="btn" href="broken_links.csv" aria-description="Download every failed URL and the pages where it was found." download>{{icon('download',16)}} CSV</a></div>
 <p>HTTP errors and failed requests are listed with every page that links to them. Blocked or unchecked URLs are recorded separately in the status export.</p>
-{% if data.broken %}<label class="search">{{icon('search',16)}}<input id="broken-filter" type="search" aria-label="Search broken links" placeholder="Filter URL, source or status…"></label>{% endif %}
+{% if data.broken %}<label class="search">{{icon('search',16)}}<input id="broken-filter" aria-description="Find a broken URL, a referring page or an HTTP status such as 404." type="search" aria-label="Search broken links" placeholder="Filter URL, source or status…"></label>{% endif %}
 <div id="broken-rows"></div>
 </section>
 <section id="exports" class="box panel" hidden>
 <h2>Exports</h2><p>Download the sitemap or inspect the data behind this report.</p>
 <div class="files">
 {% for filename, description in data.exports %}
-<a href="{{filename}}" download><div><span>{{filename}}</span><small>{{description}}</small></div>{{icon('download')}}</a>
+<a href="{{filename}}" aria-description="Download {{ filename }}. {{ description }}." download><div><span>{{filename}}</span><small>{{description}}</small></div>{{icon('download')}}</a>
 {% endfor %}
 </div>
 </section>
@@ -106,6 +117,7 @@
 <script>{{ vis|safe }}
 </script>
 <script>
+{% include 'help.js' %}
 {% include 'dashboard.js' %}
 </script>
 </body></html>

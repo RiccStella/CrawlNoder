@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 from crawler import Crawl, CrawlConfig, Crawler, clean_url, parse_sitemap_xml, start_url
 from demo import DemoCrawler
 from local_app import app, reports
-from reports import DASHBOARD, write_reports
+from reports import DASHBOARD, report_data, write_reports
 
 
 class Site(BaseHTTPRequestHandler):
@@ -166,6 +166,26 @@ class CrawlTests(unittest.TestCase):
 
 
 class OfflineTests(unittest.TestCase):
+    def test_repeated_links_and_context(self):
+        pages = [f"https://example.org/{i}" for i in range(10)]
+        result = Crawl(pages[0], visited=set(pages), eligible=set(pages))
+        # Destinations linked from 100%, 90%, exactly 60% and 50% of the site.
+        for target, count in zip(pages[:4], (10, 9, 6, 5), strict=True):
+            result.edges.update((src, target) for src in pages[:count])
+        result.content = {(pages[1], pages[0]), (pages[2], pages[2])}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = report_data(result, folder)
+            self.assertEqual(data["repeated"]["global"], [0])
+            self.assertEqual(data["repeated"]["semiglobal"], [0, 1, 2])
+            self.assertEqual(set(data["context"]), {(1, 0), (2, 2)} | {(i, 3) for i in range(5)})
+            self.assertEqual(data["count"], 10)
+            for name, expected in (("global", [10]), ("semiglobal", [10, 9, 6])):
+                with (folder / f"template_{name}_targets.csv").open() as f:
+                    self.assertEqual(
+                        [int(row["linked_from_pages"]) for row in csv.DictReader(f)], expected
+                    )
+
     def test_domains(self):
         self.assertEqual(start_url("Example.org"), "https://example.org/")
         self.assertEqual(

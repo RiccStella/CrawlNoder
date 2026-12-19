@@ -170,7 +170,12 @@ small {
   font-variant-numeric: tabular-nums;
 }
 .toolbar {
-  padding: 17px 23px;
+  padding: 16px 23px 9px;
+}
+#description {
+  padding: 0 23px 15px;
+  font-size: 13px;
+  color: var(--muted);
   border-bottom: 1px solid var(--line);
 }
 .tabs {
@@ -217,6 +222,32 @@ small {
 #graph .vis-network {
   outline: none;
 }
+#empty-map {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 24px;
+  background: #fcfcffe0;
+}
+#empty-map p {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.map-body.empty-view {
+  grid-template-columns: 1fr;
+}
+.empty-view aside,
+.empty-view .plot-note,
+.empty-view + .caption span:last-child {
+  display: none;
+}
 #legend {
   position: absolute;
   top: 18px;
@@ -260,6 +291,16 @@ small {
   width: 36px;
   height: 35px;
   color: #464b65;
+}
+.zoom button.named {
+  width: auto;
+  min-width: 82px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.zoom button:focus-visible {
+  outline-offset: -3px;
 }
 .zoom button + button {
   border-left: 1px solid var(--line);
@@ -541,6 +582,9 @@ aside {
     padding: 16px;
     gap: 12px;
   }
+  #description {
+    padding: 0 16px 13px;
+  }
   .tabs {
     max-width: 100%;
   }
@@ -593,6 +637,12 @@ aside {
 }
 
 @media (max-width: 560px) {
+  .zoom {
+    bottom: 10px;
+  }
+  .plot-note {
+    bottom: 51px;
+  }
   nav {
     display: grid;
     grid-template-columns: auto auto;
@@ -617,7 +667,7 @@ aside {
     white-space: normal;
   }
   #graph {
-    inset: 46px 0 30px;
+    inset: 46px 0 58px;
   }
   .stat-icon {
     width: 30px;

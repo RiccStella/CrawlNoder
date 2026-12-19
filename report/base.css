@@ -79,6 +79,21 @@ svg {
 [hidden] {
   display: none !important;
 }
+#control-help {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(315px, calc(100vw - 24px));
+  padding: 10px 13px;
+  border-radius: 9px;
+  color: white;
+  background: var(--ink);
+  box-shadow: 0 4px 16px #211f4326;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .wrap {
   width: min(1420px, 92%);
   margin: auto;

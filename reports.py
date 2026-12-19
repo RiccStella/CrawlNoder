@@ -20,6 +20,7 @@ TEMPLATES = Environment(
     autoescape=select_autoescape(["html"]),
 )
 DASHBOARD = "site_link_graph_dashboard.html"
+THRESHOLDS = {"global": 100, "semiglobal": 60}
 VIEWS = {
     "site_link_graph_clusters.html": "sections",
     "site_link_graph_template_global.html": "global",
@@ -149,7 +150,7 @@ def report_data(result: Crawl, folder: Path):
         {"status": result.status, "final": result.final, "skipped": result.skipped},
     )
     repeated = {}
-    for name, percent in (("global", 60), ("semiglobal", 30)):
+    for name, percent in THRESHOLDS.items():
         targets = sorted(
             (u for u in refs if len(refs[u]) >= 2 and 100 * len(refs[u]) >= percent * n),
             key=lambda u: (-len(refs[u]), u),
@@ -161,8 +162,9 @@ def report_data(result: Crawl, folder: Path):
             ["target", "linked_from_pages", "ratio"],
             ((u, len(refs[u]), len(refs[u]) / n) for u in targets),
         )
-    global_ids = set(repeated["global"])
-    context = [(s, t) for s, t in edges if ids[t] not in global_ids or (s, t) in result.content]
+    # Keep the map clean even when a few pages omit the site's usual navigation.
+    frequent_ids = set(repeated["semiglobal"])
+    context = [(s, t) for s, t in edges if ids[t] not in frequent_ids or (s, t) in result.content]
     table("edges_context.csv", "Contextual links", ["source", "target"], context)
 
     return dict(
@@ -173,6 +175,7 @@ def report_data(result: Crawl, folder: Path):
         edges=[(ids[s], ids[t]) for s, t in edges],
         context=[(ids[s], ids[t]) for s, t in context],
         repeated=repeated,
+        thresholds=THRESHOLDS,
         status=[status(u) for u in urls],
         final={ids[u]: v for u, v in result.final.items() if u != v},
         broken=[ids[u] for u in broken],

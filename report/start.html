@@ -20,18 +20,18 @@
 <p class="intro muted">Generate an XML sitemap, explore how pages connect and see exactly where broken links appear.</p>
 <form id="form">
 <label for="site">Website address</label>
-<div class="field">{{icon('globe',21)}}<input id="site" placeholder="example.com" required maxlength="2048" spellcheck="false" inputmode="url" autocomplete="url"><button class="btn primary" id="go">Start crawl {{icon('arrow')}}</button></div>
-<details><summary>{{icon('toggle',16)}} Crawl settings {{icon('chevron',14)}}</summary>
+<div class="field">{{icon('globe',21)}}<input id="site" aria-description="Enter a domain or full starting URL. A bare domain uses HTTPS." placeholder="example.com" required maxlength="2048" spellcheck="false" inputmode="url" autocomplete="url"><button class="btn primary" id="go" aria-description="Follow internal links and save a sitemap and reports on this computer.">Start crawl {{icon('arrow')}}</button></div>
+<details><summary aria-description="Adjust crawl limits, sitemap discovery and which URLs to include.">{{icon('toggle',16)}} Crawl settings {{icon('chevron',14)}}</summary>
 <div class="options">
-<label>Page limit<input type="number" min="1" max="50000" value="2500" id="pages" required></label>
-<label>Max depth<input type="number" min="0" max="100" value="7" id="depth" required></label>
-<label class="check"><input id="compare" type="checkbox" checked>Read and compare published sitemaps</label>
-<label class="check"><input id="query" type="checkbox">Keep query strings</label>
-<label class="check"><input id="subdomains" type="checkbox">Include subdomains in link reports</label>
+<label>Page limit<input type="number" min="1" max="50000" value="2500" id="pages" aria-description="Limit how many pages to visit. Additional links may still be checked for errors." required></label>
+<label>Max depth<input type="number" min="0" max="100" value="7" id="depth" aria-description="Limit the number of links followed from the starting page or each sitemap entry. Zero checks just those starting pages." required></label>
+<label class="check"><input id="compare" aria-description="Read the site’s XML and compare it with the links found. Clear this to follow links only." type="checkbox" checked>Read and compare published sitemaps</label>
+<label class="check"><input id="query" aria-description="Treat addresses with different parameters, such as ?page=2, as separate pages." type="checkbox">Keep query strings</label>
+<label class="check"><input id="subdomains" aria-description="Include related hosts such as blog.example.com in the report. The XML stays on the starting site." type="checkbox">Include subdomains in link reports</label>
 </div></details>
 <p role="alert" id="error"></p>
-<div hidden id="progress"><button id="stop" type="button">Stop</button><b id="count">Starting crawl…</b><progress></progress><div class="small" id="message" aria-live="polite"></div></div>
-<button type="button" id="demo" class="inline">{{icon('graph')}} Explore a sample report {{icon('arrow',16)}}</button>
+<div hidden id="progress"><button id="stop" aria-description="Cancel this crawl and return to the form." type="button">Stop</button><b id="count">Starting crawl…</b><progress></progress><div class="small" id="message" aria-live="polite"></div></div>
+<button type="button" id="demo" aria-description="Explore a fictional website with broken links and sitemap differences. No network access needed." class="inline">{{icon('graph')}} Explore a sample report {{icon('arrow',16)}}</button>
 </form>
 </section>
 <div class="art" aria-hidden="true">
@@ -51,6 +51,7 @@
 </main>
 <footer class="wrap muted small"><span>Reports are saved on this computer in the reports folder.</span><span>Only crawl sites you have permission to inspect.</span></footer>
 <script>
+{% include 'help.js' %}
 {% include 'start.js' %}
 </script>
 </body></html>
