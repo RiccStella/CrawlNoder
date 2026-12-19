@@ -470,10 +470,14 @@ function draw(view, filter = '') {
     jump.setAttribute('aria-description', semi ? descriptions.semi : descriptions.all);
     empty.append(jump);
   }
+  const reset = $('reset');
+  reset.classList.remove('changed');
+  reset.onclick = () => draw(view, $('filter').value);
   // Follow the moving nodes until the user chooses a particular area to explore.
   let keepInView = true;
   const manualView = () => {
     keepInView = false;
+    reset.classList.add('changed');
   };
   plot.onwheel = manualView;
   plot.ontouchmove = manualView;
@@ -513,20 +517,20 @@ function draw(view, filter = '') {
   });
   function setPlaying(enabled) {
     playing = enabled;
+    if (playing) reset.classList.add('changed');
     play.setAttribute('aria-pressed', String(enabled));
     play.firstElementChild.hidden = enabled;
     play.lastElementChild.hidden = !enabled;
     play.setAttribute(
       'aria-description',
       enabled
-        ? 'Pause the animation and keep the current layout.'
-        : 'Let connected pages move together. Pause to freeze them or Reset to undo the movement.',
+        ? 'Freeze the nodes here. Choose Reset layout to return them to their starting positions.'
+        : 'Animate the map. Choose Reset layout at any time to put the nodes back.',
     );
     network.setOptions({ physics: { enabled } });
   }
   setPlaying(false);
   play.onclick = () => setPlaying(play.getAttribute('aria-pressed') !== 'true');
-  $('reset').onclick = () => draw(view, $('filter').value);
   function item(n, metric) {
     const b = el('button', null, 'item');
     b.append(dot(n.color || '#aeb3c9'), el('span', n.name, 'ell'), el('b', nf(metric)));

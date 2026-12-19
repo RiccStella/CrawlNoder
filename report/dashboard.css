@@ -208,6 +208,7 @@ small {
   --height: clamp(460px, 52vh, 740px);
 }
 .plot {
+  container-type: inline-size;
   position: relative;
   overflow: hidden;
   height: var(--height);
@@ -309,6 +310,20 @@ small {
 .zoom button[aria-pressed='true'] {
   color: var(--violet);
   background: var(--tint);
+}
+#reset {
+  background: var(--tint);
+  color: #4d34c5;
+  white-space: nowrap;
+}
+#reset.changed,
+#reset:hover {
+  background: var(--violet);
+  color: white;
+  outline-color: white;
+}
+#reset.changed:hover {
+  background: #4d34c5;
 }
 .plot-note {
   position: absolute;
@@ -636,13 +651,23 @@ aside {
   }
 }
 
-@media (max-width: 560px) {
+@container (max-width: 540px) {
   .zoom {
     bottom: 10px;
+  }
+  .zoom button.named {
+    min-width: 72px;
+    padding: 0 7px;
   }
   .plot-note {
     bottom: 51px;
   }
+  #graph {
+    inset: 46px 0 58px;
+  }
+}
+
+@media (max-width: 560px) {
   nav {
     display: grid;
     grid-template-columns: auto auto;
@@ -665,9 +690,6 @@ aside {
   }
   #groups > * {
     white-space: normal;
-  }
-  #graph {
-    inset: 46px 0 58px;
   }
   .stat-icon {
     width: 30px;
