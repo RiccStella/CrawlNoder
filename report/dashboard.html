@@ -1,0 +1,111 @@
+{% from 'shared.html' import logo, icon %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236248ed'/%3E%3Cpath d='m23 7-14 9 14 9M9 16h16' stroke='white' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{ data.domain }} · CrawlNoder</title>
+<style>
+{% include 'base.css' %}
+{% include 'dashboard.css' %}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+{{ logo() }}
+<nav aria-label="Report pages">
+<a href="#context" id="nav-map">Link map</a>
+<a href="#comparison" id="nav-comparison">Sitemap comparison</a>
+<a href="#broken" id="nav-broken">Broken links{% if data.broken %}<b>{{data.broken|length}}</b>{% endif %}</a>
+<a href="#exports" id="nav-exports">Exports</a>
+</nav>
+{% if web %}<a class="btn push" id="again" href="/">{{ icon('plus',16) }} New crawl</a>{% endif %}
+</div></header>
+<main class="wrap">
+<section class="heading">
+<div><div class="eyebrow">{{ 'Sample report' if demo else 'Crawl report' }} <i></i> {{ date }}</div>
+<h1>{{ data.domain }}</h1></div>
+{% if data.count %}<a href="sitemap.xml" download class="btn primary">{{icon('download')}} Download sitemap.xml</a>{% endif %}
+</section>
+{% if data.warnings %}<details class="notes"><summary>{{icon('warn',16)}} {{data.warnings|length}} crawl {{'notes' if data.warnings|length != 1 else 'note'}} {{icon('chevron',14)}}</summary>
+{% for warning in data.warnings %}<p>{{warning}}</p>{% endfor %}</details>{% endif %}
+<section class="box stats" aria-label="Crawl totals">
+{% for name, label, value, target in [('file','Pages crawled',data.visited|length,'context'),('link','Internal links',data.edges|length,'all'),('xml','Sitemap URLs',data.count,'comparison'),('warn','Broken links',data.broken|length,'broken')] %}
+<a href="#{{target}}"><span class="stat-icon {{ name }}">{{icon(name,21)}}</span><span><small>{{label}}</small><strong>{{"—" if name == "xml" and data.state == "Not recorded" else "{:,}".format(value)}}</strong></span></a>
+{% endfor %}
+</section>
+<section id="map" class="box">
+<div class="toolbar">
+<h2>{{icon('graph',21)}} Link map</h2>
+<div class="tabs" id="views">
+<a href="#context">Context</a><a href="#all">All links</a><a href="#sections">Sections</a><a href="#global">Global</a><a href="#semi">Semi-global</a>
+</div>
+</div>
+<div class="map-body">
+<div class="plot">
+<div id="graph" role="img" aria-label="Interactive internal link graph. Use the page list to select nodes."></div>
+<div id="legend"></div>
+<div class="zoom">
+<button id="plus" title="Zoom in">{{icon('plus')}}</button>
+<button id="minus" title="Zoom out">{{icon('minus')}}</button>
+<button id="fit" title="Fit graph">{{icon('fit')}}</button>
+<button id="play" title="Toggle physics" aria-pressed="false">{{icon('play',16)}}</button>
+</div>
+<div id="tip" hidden></div>
+<span class="plot-note" id="graph-count"></span>
+</div>
+<aside id="sidebar">
+<div id="list">
+<h3 id="list-title">Pages</h3>
+<label class="search">{{icon('search',16)}}<input id="filter" type="search" aria-label="Find a page" placeholder="Find a page…"></label>
+<div class="columns"><span id="column-title">Page</span><span id="metric">In-links</span></div>
+<div id="ranking"></div>
+</div>
+<div id="detail" hidden>
+<button id="back">← Back to list</button>
+<div id="node-info"></div>
+</div>
+</aside>
+</div>
+<div class="caption"><span id="description"></span><span>Click to inspect · Drag to move · Scroll to zoom</span></div>
+</section>
+<section class="box panel" id="comparison" hidden>
+<div class="panel-title"><h2>Sitemap comparison</h2>{% if data.sources %}<a class="btn" href="sitemap_comparison.csv" download>{{icon('download',16)}} CSV</a>{% endif %}</div>
+{% if data.sources %}
+<p>Compare the published XML with the start page and internal link targets. The generated sitemap is a separate file of verified pages.</p>
+<details class="sources"><summary>{{data.sources|length}} published {{'sitemaps' if data.sources|length != 1 else 'sitemap'}} · {{data.state|lower}}</summary>
+{% for url in data.sources %}<a{% if not demo %} href="{{url}}" rel="noopener noreferrer" target="_blank"{% endif %}>{{url}}</a>{% endfor %}</details>
+<div class="filters">
+<div class="tabs" id="groups"><button data-group="links">Missing from sitemap</button><button data-group="sitemap">Sitemap only</button><button data-group="both">In both</button></div>
+<label class="search">{{icon('search',16)}}<input id="compare-filter" type="search" aria-label="Search comparison" placeholder="Filter URLs…"></label>
+</div>
+<p id="comparison-hint"></p>
+<div id="compare-rows"></div>
+{% else %}
+<div class="empty">{{'Sitemap discovery was turned off.' if data.state=='Disabled' else 'This archived crawl has no sitemap data.' if data.state=='Not recorded' else 'No readable published sitemap was available.'}} The link map and broken-link checks still work independently.</div>
+{% endif %}
+</section>
+<section class="box panel" id="broken" hidden>
+<div class="panel-title"><h2>Broken links</h2><a class="btn" href="broken_links.csv" download>{{icon('download',16)}} CSV</a></div>
+<p>HTTP errors and failed requests are listed with every page that links to them. Blocked or unchecked URLs are recorded separately in the status export.</p>
+{% if data.broken %}<label class="search">{{icon('search',16)}}<input id="broken-filter" type="search" aria-label="Search broken links" placeholder="Filter URL, source or status…"></label>{% endif %}
+<div id="broken-rows"></div>
+</section>
+<section id="exports" class="box panel" hidden>
+<h2>Exports</h2><p>Download the sitemap or inspect the data behind this report.</p>
+<div class="files">
+{% for filename, description in data.exports %}
+<a href="{{filename}}" download><div><span>{{filename}}</span><small>{{description}}</small></div>{{icon('download')}}</a>
+{% endfor %}
+</div>
+</section>
+</main>
+<script id="data" type="application/json">{{ data|tojson }}</script>
+<script>{{ vis|safe }}
+</script>
+<script>
+{% include 'dashboard.js' %}
+</script>
+</body></html>

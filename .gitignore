@@ -1,0 +1,29 @@
+# Local environments and editor files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+.local/
+
+# Generated reports, including the original single-directory layout
+/reports/
+/lib/
+/site_link_graph*.html
+/broken_links_report.html
+/nodes.csv
+/edges*.csv
+/template_*_targets.csv
+/graph.json
+/url_status.json
+/sitemap*.xml
+/sitemap_comparison.*
+/broken_links.csv
+/CrawlNoder-source.zip
